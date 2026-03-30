@@ -1,0 +1,136 @@
+{
+  "name": "MyHorrorGame",
+  "tree": {
+    "$className": "DataModel",
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "Brightness": 3.0,
+        "EnvironmentDiffuseScale": 1.0,
+        "EnvironmentSpecularScale": 1.0,
+        "ExposureCompensation": 1.2400000095367432,
+        "FogColor": [
+          0.7529412508010864,
+          0.7529412508010864,
+          0.7529412508010864
+        ],
+        "GeographicLatitude": 0.0,
+        "GlobalShadows": true,
+        "LightingStyle": "Realistic",
+        "OutdoorAmbient": [
+          0.27450981736183167,
+          0.27450981736183167,
+          0.27450981736183167
+        ],
+        "Outlines": false,
+        "PrioritizeLightingQuality": true,
+        "ShadowSoftness": 0.20000000298023224,
+        "Technology": "Future",
+        "TimeOfDay": "05:24:00"
+      },
+      "$path": "src/Lighting"
+    },
+    "ReplicatedFirst": {
+      "$path": "src/ReplicatedFirst"
+    },
+    "ReplicatedStorage": {
+      "$path": "src/ReplicatedStorage"
+    },
+    "ServerScriptService": {
+      "$path": "src/ServerScriptService"
+    },
+    "ServerStorage": {
+      "$path": "src/ServerStorage"
+    },
+    "SoundService": {
+      "$properties": {
+        "DefaultListenerLocation": "Camera",
+        "RespectFilteringEnabled": true,
+        "VolumetricAudio": "Enabled"
+      },
+      "$path": "src/SoundService"
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "Sensor"
+      },
+      "$path": "src/StarterGui"
+    },
+    "StarterPack": {
+      "$path": "src/StarterPack"
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMaxZoomDistance": 15.0,
+        "CharacterJumpHeight": 0.0,
+        "CharacterMaxSlopeAngle": 80.0,
+        "CharacterWalkSpeed": 7.0
+      },
+      "$path": "src/StarterPlayer"
+    },
+    "Workspace": {
+      "$properties": {
+        "ClientAnimatorThrottling": "Enabled",
+        "CollisionGroupData": {
+          "BinaryString": "AQsABN////8HRGVmYXVsdAEET/3//wpBdHRhY2thYmxlAgT/////EFN0dWRpb1NlbGVjdGFibGUDBEf8//8GS2lsbGVyBARV/P//EUtpbGxlclBhc3N0aHJvdWdoBQQE+P//DU5vbkNvbGxpZGFibGUGBB/9//8IU3Vydml2b3IHBIX4//8FSXRlbXMIBEf4//8LRGVhZFBsYXllcnMJBAX4//8IUmFnZG9sbHMKBF/4//8JU3BlY3RhdG9y"
+        },
+        "NextGenerationReplication": {
+          "Enum": 0
+        },
+        "PhysicsSteppingMethod": "Fixed",
+        "PlayerCharacterDestroyBehavior": "Enabled",
+        "PlayerScriptsUseInputActionSystem": {
+          "Enum": 0
+        },
+        "SignalBehavior": "Deferred",
+        "StreamOutBehavior": "Opportunistic",
+        "StreamingIntegrityMode": "Disabled",
+        "UseFixedSimulation": {
+          "Enum": 0
+        },
+        "WorldPivotData": {
+          "OptionalCFrame": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "orientation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
+        }
+      },
+      "$attributes": {
+        "ChargesEnabled": true,
+        "ClientLoaded": false,
+        "CooldownsEnabled": true,
+        "DebugAllowed": false,
+        "FreezeTime": false,
+        "KillersAllowed": 1.0,
+        "LMS": false,
+        "Rojo_Target_CurrentCamera": "0d3c4416cf4aeae4084b8447000059c9",
+        "ServerLoaded": false
+      },
+      "$path": "src/Workspace"
+    }
+  }
+}

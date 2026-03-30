@@ -1,0 +1,15 @@
+{
+  "className": "Sky",
+  "properties": {
+    "SkyboxLf": "rbxassetid://6444884337",
+    "SunAngularSize": 11.0,
+    "SkyboxUp": "rbxassetid://6412503613",
+    "SkyboxRt": "rbxassetid://6444884337",
+    "SkyboxFt": "rbxassetid://6444884337",
+    "SunTextureId": "rbxassetid://6196665106",
+    "SourceAssetId": 332039975.0,
+    "SkyboxDn": "rbxassetid://6444884785",
+    "SkyboxBk": "rbxassetid://6444884337",
+    "MoonTextureId": "rbxassetid://6444320592"
+  }
+}
