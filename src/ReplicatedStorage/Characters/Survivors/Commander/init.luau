@@ -76,7 +76,19 @@ end
 local function ReloadBehaviour(self: Types.Ability)
     if RunService:IsServer() then
         self:AddConnection(task.delay(self.Duration, function()
-            self.CharModule.GameplayConfig.Abilities.Justice:ChangeAbilityCharges("Set", 1)
+            local justiceAbility = self.CharModule.GameplayConfig.Abilities.Justice
+            if not justiceAbility then
+                for _, ability in self.CharModule.GameplayConfig.Abilities do
+                    if ability.Name == "Justice" then
+                        justiceAbility = ability
+                        break
+                    end
+                end
+            end
+
+            if justiceAbility then
+                justiceAbility:ChangeAbilityCharges("Set", 1)
+            end
         end))
 
         CommonFunctions.ApplyEffect({
@@ -101,8 +113,10 @@ local function JusticeBehaviour(self: Types.Ability)
         return
     end
     
+    local fireDelay = self.FireDelay or 0.3
+
     --Shot Sound & Hitbox
-    self:AddConnection(task.delay(1.17, function()
+    self:AddConnection(task.delay(fireDelay, function()
         task.spawn(function()
             Hitbox.New(self.Owner, {
                 CFrameOffset = CFrame.new(0, 0, -(self.HitboxLength / 2)),
@@ -125,22 +139,41 @@ local function JusticeBehaviour(self: Types.Ability)
                 }
             })
         end)
-    
-        local FirePart = self.JusticeModel.FirePart
-        FirePart.Burst:Emit(4)
-        FirePart.Front:Emit(12)
-        FirePart.Smoke:Emit(8)
-        FirePart.Flash:Emit(3)
-        Sounds.PlaySound(self.ShotSound, {Volume = 2}, {
-            Position = FirePart.Position,
-        })
+
+        local firePart = self.JusticeModel and self.JusticeModel:FindFirstChild("FirePart")
+        if firePart then
+            local burst = firePart:FindFirstChild("Burst")
+            if burst and burst:IsA("ParticleEmitter") then
+                burst:Emit(4)
+            end
+            local front = firePart:FindFirstChild("Front")
+            if front and front:IsA("ParticleEmitter") then
+                front:Emit(12)
+            end
+            local smoke = firePart:FindFirstChild("Smoke")
+            if smoke and smoke:IsA("ParticleEmitter") then
+                smoke:Emit(8)
+            end
+            local flash = firePart:FindFirstChild("Flash")
+            if flash and flash:IsA("ParticleEmitter") then
+                flash:Emit(3)
+            end
+
+            if self.ShotSound and #self.ShotSound > 0 then
+                Sounds.PlaySound(self.ShotSound, {Volume = 2}, {
+                    Position = firePart.Position,
+                })
+            end
+        end
     end))
 
     --Hide
     self:AddConnection(task.delay(2, function()
-        for _, Part in self.JusticeModel:GetDescendants() do
-            if Part:IsA("BasePart") then
-                Part.Transparency = 1
+        if self.JusticeModel then
+            for _, Part in self.JusticeModel:GetDescendants() do
+                if Part:IsA("BasePart") then
+                    Part.Transparency = 1
+                end
             end
         end
     end))
@@ -153,22 +186,17 @@ local function JusticeBehaviour(self: Types.Ability)
     end)
 
     --Show
-    for _, Part in self.JusticeModel:GetDescendants() do
-        if Part:IsA("BasePart") and not Part:HasTag("Transparent") then
-            Part.Transparency = 0
+    if self.JusticeModel then
+        for _, Part in self.JusticeModel:GetDescendants() do
+            if Part:IsA("BasePart") and not Part:HasTag("Transparent") then
+                Part.Transparency = 0
+            end
         end
     end
 end
 
 local function OnCommanderHit(self: Types.Ability, _hitbox: Types.HitboxDetails, _damage: number)
-    CommonFunctions.ApplyEffect({
-        TargetHumanoid = self.OwnerProperties.Humanoid,
-        EffectSettings = {
-            Name = "Resistance",
-            Level = 5,
-            Duration = 1,
-        },
-    })
+    -- Disabled for gameplay debugging: remove passive resistance while testing slash damage.
 end
 
 local Commander: Types.Survivor = Character.CreateSurvivor({
@@ -224,6 +252,7 @@ local Commander: Types.Survivor = Character.CreateSurvivor({
                 Description = "Commander pulls out a gun and shoots forward while in low speed. Does 50 damage to the killer and stuns them for 4.2 seconds.",
                 UseAnimation = "",
                 ShotSound = "",
+                FireDelay = 0.3,
                 Cooldown = 45,
                 InputName = "ThirdAbility",
                 Duration = 1/22 * 3,

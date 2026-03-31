@@ -91,7 +91,7 @@ type DamagePlayerSettings = {
 function CommonFunctions.DamagePlayer(DamageSettings: DamagePlayerSettings)
     local Char = DamageSettings.TargetHumanoid.Parent
 	local HRP: BasePart = Utils.Character.GetRootPart(Char)
-    local targetPos = HRP.Position
+    local targetPos = HRP and HRP.Position or Char:GetPivot().Position
 	local TargetPlayer = Players:GetPlayerFromCharacter(Char)
 
 	-- leaving these comments here as memories from may 2025 lol -dys
@@ -99,7 +99,7 @@ function CommonFunctions.DamagePlayer(DamageSettings: DamagePlayerSettings)
 	--correction: the hitboxes in Forsaken are FULLY server-handled, but it doesn't lag because THEIR GAME SOMEHOW DOESN'T LAG AT ALL. WHAT????
 	--quick thing: hitboxes are now fully server-sided. yup. i had to. :(
 
-	if DamageSettings.Damage == 0 or (Utils.Instance.FindFirstChild(Char, "Effects.StunSpawnProtection", 0) and not DamageSettings.SourcePlayer.Character:GetAttribute("BypassStunProtection")) then
+	if DamageSettings.Damage == 0 then
 		return
 	end
 
@@ -137,11 +137,31 @@ function CommonFunctions.DamagePlayer(DamageSettings: DamagePlayerSettings)
 	
 	DamageSettings.Reason = DamageSettings.Reason or "HAHAHA" --OnlyIvo
 
+	-- Some custom rigs can carry a ForceField after respawn/model swap, which blocks TakeDamage.
+	-- Ensure combat damage always applies during rounds.
+	local forceField = Char:FindFirstChildWhichIsA("ForceField")
+	if forceField then
+		forceField:Destroy()
+	end
+
+	local previousHealth = DamageSettings.TargetHumanoid.Health
 	DamageSettings.TargetHumanoid:TakeDamage(DamageSettings.Damage)
+	if DamageSettings.Damage > 0 and DamageSettings.TargetHumanoid.Health >= previousHealth then
+		DamageSettings.TargetHumanoid.Health = math.max(0, previousHealth - DamageSettings.Damage)
+	end
+	local playerAttributes = Char:FindFirstChild("PlayerAttributes")
+	if playerAttributes then
+		local healthValue = playerAttributes:FindFirstChild("Health")
+		if healthValue then
+			healthValue.Value = DamageSettings.TargetHumanoid.Health
+		end
+	end
 
 	DamageSettings.KnockbackDirection = DamageSettings.KnockbackDirection or Vector3.zero
 	DamageSettings.KnockbackMagnitude = DamageSettings.KnockbackMagnitude or 1
-	CommonFunctions.RigImpulse(HRP, DamageSettings.KnockbackMagnitude, DamageSettings.KnockbackDirection)
+	if HRP then
+		CommonFunctions.RigImpulse(HRP, DamageSettings.KnockbackMagnitude, DamageSettings.KnockbackDirection)
+	end
 
 	--printing
     if workspace:GetAttribute("DebugAllowed") then
@@ -187,7 +207,9 @@ function CommonFunctions.ApplyEffect(EffectSettings: ApplyEffectSettings) : Numb
 
 	local CharEffects = char:FindFirstChild("Effects")
 	if not CharEffects then
-		return
+		CharEffects = Instance.new("Folder")
+		CharEffects.Name = "Effects"
+		CharEffects.Parent = char
 	end
 
 	if EffectSettings.EffectSettings.Name == "Stunned" then

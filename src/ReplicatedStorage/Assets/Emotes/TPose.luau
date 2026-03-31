@@ -6,7 +6,7 @@ return Emote.New({
         Name = "T-Pose",
         Quote = "be not afraid.",
     },
-    AnimationIds = "rbxassetid://87300475457340",
+    AnimationIds = "http://www.roblox.com/asset/?id=131815683461249",
     SoundIds = "rbxassetid://1839549655",
     SpeedMultiplier = 0.1,
 })

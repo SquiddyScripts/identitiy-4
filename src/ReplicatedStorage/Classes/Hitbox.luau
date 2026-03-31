@@ -13,6 +13,21 @@ local Sounds = require(ReplicatedStorage.Modules.Sounds)
 
 local HitboxFolder = workspace.TempObjectFolders.Hitboxes
 
+local function GetCharacterFromPart(part: BasePart): Model?
+    local cursor: Instance? = part
+    while cursor do
+        if cursor:IsA("Model") then
+            local humanoid = cursor:FindFirstChildWhichIsA("Humanoid")
+            if humanoid then
+                return cursor
+            end
+        end
+        cursor = cursor.Parent
+    end
+
+    return nil
+end
+
 local Hitbox = {
     DefaultConfig = {
         Size = Vector3.new(4, 7, 4),
@@ -73,7 +88,6 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
     local Over = OverlapParams.new()
     Over.FilterType = Enum.RaycastFilterType.Exclude
     Over.FilterDescendantsInstances = {Char}
-    Over.CollisionGroup = "Attackable"
 
     -- Make a new raycast filter
     local RayParams = RaycastParams.new()
@@ -186,12 +200,13 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
 
             -- Make a new table for storing all players hit this loop.
             local Hit = {}
+            local HitCharacters: {[Humanoid]: Model} = {}
 
             -- Go through every hit player in the order mentioned beforehand.
             for _index, collidedpart in Damaged do
 
-                -- Determine whether or not the part in question belongs to a character by searching for a "humanoid" object sibling.
-                local Humanoid = collidedpart.Parent:FindFirstChildWhichIsA("Humanoid")
+                local CollisionCharacter = GetCharacterFromPart(collidedpart)
+                local Humanoid = CollisionCharacter and CollisionCharacter:FindFirstChildWhichIsA("Humanoid")
 
                 if not Humanoid or table.find(Props.HumanoidsHit, Humanoid) then
                     continue
@@ -207,15 +222,15 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                 if not (
                         Humanoid.Health > 0
                         
-                        and not Humanoid.Parent:GetAttribute("Invincible")
-                        and not Humanoid.Parent:GetAttribute("Executing")
+                        and not CollisionCharacter:GetAttribute("Invincible")
+                        and not CollisionCharacter:GetAttribute("Executing")
 
                         and not Damaged[Humanoid]
 
                         and (
                             workspace:GetAttribute("FriendlyFire")
                             or Config.FriendlyFire
-                            or (collidedpart.Parent:FindFirstChild("Role") and collidedpart.Parent.Role.Value or Char.Role.Value)
+                            or (CollisionCharacter:FindFirstChild("Role") and CollisionCharacter.Role.Value or Char.Role.Value)
                         ) ~= Char.Role.Value) then
                     continue
                 end
@@ -247,6 +262,7 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                 -- Otherwise, add the player to two different tracking tables.
                 table.insert(Props.HumanoidsHit, Humanoid)
                 table.insert(Hit, Humanoid)
+                HitCharacters[Humanoid] = CollisionCharacter
 
                 -- Additionally, if the hitbox isn't set up to hit multiple players, stop it right here. Otherwise, let it keep going through any other player it may have hit this loop..
                 if not Config.HitMultiple then
@@ -263,7 +279,7 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                 Hitbox._RunCallback(Config.Connections, "PreHit", Config, Humanoid, Index == 1)
 
                 -- Look for critical parts in the character in question, as well as the resistance effect, if applicable.
-                local TargetCharacter = Humanoid.Parent
+                local TargetCharacter = HitCharacters[Humanoid] or Humanoid.Parent
                 local HRoot = TargetCharacter and TargetCharacter:IsA("Model") and Utils.Character.GetRootPart(TargetCharacter)
                 local Resistance = TargetCharacter and TargetCharacter:FindFirstChild("Resistance") and TargetCharacter.Effects:FindFirstChild("Resistance") and TargetCharacter.Effects["Resistance"].Value or 0
 
@@ -271,6 +287,7 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                 local Damage = Config.Damage * (1 - Resistance / 5)
 
                 local function DamageHumanoid()
+                    local healthBefore = Humanoid.Health
                     CommonFunctions.DamagePlayer({
                         SourcePlayer = SourcePlayer,
                         TargetHumanoid = Humanoid,
@@ -279,12 +296,17 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                         KnockbackDirection = CheckPart.CFrame.LookVector,
                         KnockbackMagnitude = Config.Knockback,
                     })
+
+                    -- Fallback for slash edge-cases where shared damage flow does not reduce
+                    -- health on converted survivor rigs even though hit registration succeeded.
+                    if Config.Reason == "Slash Attack" and Damage > 0 and Humanoid.Health >= healthBefore then
+                        Humanoid.Health = math.max(0, healthBefore - Damage)
+                    end
                 end
 
                 -- If a HumanoidRootPart exists as a sibling to the humanoid object, proceed with registering a hit.
-                if not HRoot then
-                    continue
-                end
+                -- Some custom converted rigs may not expose a standard root part hierarchy.
+                -- Damage should still apply even if knockback root is unavailable.
 
                 -- Find out how many times this character has been hit so far(?).
                 TargetCharacter:SetAttribute("TimesHit", (TargetCharacter:GetAttribute("TimesHit") or 0) + 1)
@@ -297,7 +319,12 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
 
                     -- If the survivor/killer has a function callback for being hit, and they nullify the hit for one reason or another, skip them and move on.
                     if CharacterModule and CharacterModule.OnHit ~= nil then
-                        if CharacterModule:OnHit(Props, Damage) == "Ignored" then
+                        local success, result = pcall(function()
+                            return CharacterModule:OnHit(Props, Damage)
+                        end)
+                        if not success then
+                            warn("[Hitbox] Character OnHit callback failed:", result)
+                        elseif result == "Ignored" then
                             continue
                         end
                     end

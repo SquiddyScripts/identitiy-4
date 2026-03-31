@@ -132,6 +132,43 @@ function ServerCharacterManager._InitCharacter(player: Player, Char: Model, char
     Humanoid.JumpPower = 0
     Humanoid.JumpHeight = 0
 
+    local PlayerAttributes = Char:FindFirstChild("PlayerAttributes")
+    if PlayerAttributes then
+        local HealthValue = PlayerAttributes:FindFirstChild("Health")
+        if not HealthValue then
+            HealthValue = Instance.new("NumberValue")
+            HealthValue.Name = "Health"
+            HealthValue.Parent = PlayerAttributes
+        end
+
+        local MaxHealthValue = PlayerAttributes:FindFirstChild("MaxHealth")
+        if not MaxHealthValue then
+            MaxHealthValue = Instance.new("NumberValue")
+            MaxHealthValue.Name = "MaxHealth"
+            MaxHealthValue.Parent = PlayerAttributes
+        end
+
+        MaxHealthValue.Value = Humanoid.MaxHealth
+        HealthValue.Value = Humanoid.Health
+
+        local healthConn = Humanoid:GetPropertyChangedSignal("Health"):Connect(function()
+            if HealthValue then
+                HealthValue.Value = Humanoid.Health
+            end
+        end)
+
+        local maxHealthConn = Humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(function()
+            if MaxHealthValue then
+                MaxHealthValue.Value = Humanoid.MaxHealth
+            end
+        end)
+
+        Char.Destroying:Connect(function()
+            healthConn:Disconnect()
+            maxHealthConn:Disconnect()
+        end)
+    end
+
     task.defer(function()
         if not PlayerSprintManager.ManagedPlayers[player] then
             local Timeout = 0

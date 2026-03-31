@@ -73,7 +73,7 @@ local function CallbackPingBehaviour(self: Types.Ability)
         self.OwnerProperties.Character:SetAttribute("PreventSlash", true)
 
         self:AddConnection(task.delay(self.Duration, function()
-            PlayerSpeedManager.RemoveSpeedFactor(self.owner, self.Name)
+            PlayerSpeedManager.RemoveSpeedFactor(self.Owner, self.Name)
             self.OwnerProperties.Character:SetAttribute("PreventSlash", false)
         end))
 
@@ -187,7 +187,7 @@ local NullexVoyd: Types.Killer = Character.CreateKiller({
                 InputName = "FirstAbility",
 
                 PlayUseAnimationOnUse = false,
-                UseAnimation = "rbxassetid://124469822398680",
+                UseAnimation = "http://www.roblox.com/asset/?id=122026132103644",
                 PlaceSound = "rbxassetid://5556648575",
 
                 TeleporterInstance = nil,
