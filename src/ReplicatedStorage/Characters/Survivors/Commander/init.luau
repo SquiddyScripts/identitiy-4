@@ -12,6 +12,109 @@ local Sounds = require(ReplicatedStorage.Modules.Sounds)
 local CommonFunctions = RunService:IsServer() and require(game:GetService("ServerScriptService").System.CommonFunctions) or nil
 local PlayerSpeedManager = RunService:IsServer() and require(game:GetService("ServerScriptService").Managers.PlayerManager.PlayerSpeedManager) or nil
 
+local function playJusticeStunAnimations(targetHumanoid: Humanoid, stunDuration: number)
+    if not RunService:IsServer() then
+        return
+    end
+    if not targetHumanoid or not targetHumanoid.Parent then
+        return
+    end
+
+    local targetCharacter = targetHumanoid.Parent
+    local roleValue = targetCharacter:FindFirstChild("Role")
+    local role = roleValue and roleValue:IsA("StringValue") and roleValue.Value or nil
+    local charName = targetCharacter:GetAttribute("CharacterName")
+    if not role or not charName then
+        return
+    end
+
+    local charModuleScript = Utils.Instance.GetCharacterModule(role, charName, targetCharacter:GetAttribute("CharacterSkinName"))
+    if not charModuleScript then
+        return
+    end
+
+    local charModule = require(charModuleScript)
+    local animIds = charModule and charModule.Config and charModule.Config.AnimationIDs
+    local stunnedId = animIds and animIds.Stunned
+    if not stunnedId or #stunnedId <= 0 then
+        return
+    end
+
+    stunDuration = tonumber(stunDuration) or 4
+    if stunDuration <= 0 then
+        return
+    end
+
+    local stunnedTrack = Utils.Character.LoadAnimationFromID(targetCharacter, stunnedId)
+    if not stunnedTrack then
+        return
+    end
+
+    local stunnedLoopTrack = animIds.StunnedLoop and #animIds.StunnedLoop > 0 and Utils.Character.LoadAnimationFromID(targetCharacter, animIds.StunnedLoop) or nil
+    local stunnedEndTrack = animIds.StunnedEnd and #animIds.StunnedEnd > 0 and Utils.Character.LoadAnimationFromID(targetCharacter, animIds.StunnedEnd) or nil
+
+    stunnedTrack.Priority = Enum.AnimationPriority.Action
+    stunnedTrack:Play(0.1)
+
+    local initialDuration = math.min(stunDuration, math.max(stunnedTrack.Length, 0.35))
+    local remainingAfterInitial = math.max(0, stunDuration - initialDuration)
+    local endLength = stunnedEndTrack and math.max(stunnedEndTrack.Length, 0.2) or 0
+
+    if stunnedLoopTrack and remainingAfterInitial > 0 then
+        task.delay(initialDuration, function()
+            if not targetHumanoid.Parent then
+                return
+            end
+            stunnedLoopTrack.Priority = Enum.AnimationPriority.Action
+            stunnedLoopTrack.Looped = true
+            stunnedLoopTrack:Play(0.1)
+        end)
+    end
+
+    if stunnedEndTrack and endLength > 0 and remainingAfterInitial > endLength + 0.05 then
+        task.delay(stunDuration - endLength, function()
+            if not targetHumanoid.Parent then
+                return
+            end
+            if stunnedLoopTrack and stunnedLoopTrack.IsPlaying then
+                stunnedLoopTrack:Stop(0.08)
+            end
+            stunnedEndTrack.Priority = Enum.AnimationPriority.Action
+            stunnedEndTrack:Play(0.08)
+        end)
+    else
+        task.delay(stunDuration, function()
+            if stunnedLoopTrack and stunnedLoopTrack.IsPlaying then
+                stunnedLoopTrack:Stop(0.08)
+            end
+        end)
+    end
+end
+
+local function grantJusticeCharge(charModule: Types.Survivor)
+    local justiceAbility = nil
+    local abilities = charModule and charModule.GameplayConfig and charModule.GameplayConfig.Abilities
+    if abilities then
+        justiceAbility = abilities.Justice
+
+        if not justiceAbility then
+            for key, ability in pairs(abilities) do
+                if key == "Justice" or (typeof(ability) == "table" and ability.Name == "Justice") then
+                    justiceAbility = ability
+                    break
+                end
+            end
+        end
+    end
+
+    if justiceAbility then
+        justiceAbility:ChangeAbilityCharges("Set", 1)
+        justiceAbility.CooldownPending = false
+        justiceAbility.CooldownTimer = 0
+        justiceAbility.OnCooldown = false
+    end
+end
+
 local function BlindsideBehaviour(self: Types.Ability)
     if RunService:IsServer() then
         local AnimatedGrenade = self.OwnerProperties.Character:FindFirstChild("Grenade")
@@ -75,20 +178,11 @@ end
 
 local function ReloadBehaviour(self: Types.Ability)
     if RunService:IsServer() then
-        self:AddConnection(task.delay(self.Duration, function()
-            local justiceAbility = self.CharModule.GameplayConfig.Abilities.Justice
-            if not justiceAbility then
-                for _, ability in self.CharModule.GameplayConfig.Abilities do
-                    if ability.Name == "Justice" then
-                        justiceAbility = ability
-                        break
-                    end
-                end
-            end
+        -- Grant once at reload start as a failsafe for interrupted/edge states.
+        grantJusticeCharge(self.CharModule)
 
-            if justiceAbility then
-                justiceAbility:ChangeAbilityCharges("Set", 1)
-            end
+        self:AddConnection(task.delay(self.Duration, function()
+            grantJusticeCharge(self.CharModule)
         end))
 
         CommonFunctions.ApplyEffect({
@@ -134,6 +228,7 @@ local function JusticeBehaviour(self: Types.Ability)
                 },
                 Connections = {
                     PostHit = function(Config: Types.HitboxSettings, Hum: Humanoid)
+                        playJusticeStunAnimations(Hum, self.StunTime)
                         CommonFunctions.GrantRewardToPlayer(self.Owner, {Money = 6, EXP = 14, Reason = "stunning the killer with Justice"})
                     end,
                 }
@@ -221,6 +316,7 @@ local Commander: Types.Survivor = Character.CreateSurvivor({
 
             Blindside = Ability.New({
                 Name = "Blindside",
+                UseAnimation = "rbxassetid://115464540705396",
 
                 ThrowDelay = 1,
                 TriggerDelay = 3.5,

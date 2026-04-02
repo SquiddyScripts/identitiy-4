@@ -172,7 +172,7 @@ function Ragdoll.Enable(Character: Model, Dupe: boolean)
 	end
 
 	for _, Joint in Char:GetDescendants() do
-		if Joint:IsA("Motor6D") and Joint.Parent.Name ~= "HumanoidRootPart" and Joint.Parent.Name ~= "Head" then
+		if Joint:IsA("Motor6D") then
         	local BallSocketConstraint = Instance.new("BallSocketConstraint")
         	BallSocketConstraint.Name = "TemporaryRagdollInstance"
         	local Attachment = Instance.new("Attachment")
@@ -196,8 +196,12 @@ function Ragdoll.Enable(Character: Model, Dupe: boolean)
         Char:SetAttribute("OriginalJumpInfo", ("%*|%*"):format(Humanoid.JumpPower, Humanoid.JumpHeight))
         Humanoid.RequiresNeck = false
         Humanoid.PlatformStand = true
+        Humanoid.AutoRotate = false
         Humanoid.JumpPower = 0
         Humanoid.JumpHeight = 0
+        pcall(function()
+            Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+        end)
 	end
 
 	for _, Part in Char:GetDescendants() do
@@ -205,8 +209,10 @@ function Ragdoll.Enable(Character: Model, Dupe: boolean)
             if not Part:GetAttribute("OriginalCollision") then
                 Part:SetAttribute("OriginalCollision", Part.CanCollide)
             end
-
-            Part.CanCollide = false
+            Part.Anchored = false
+            local lowerName = string.lower(Part.Name)
+            local isLegLike = string.find(lowerName, "leg", 1, true) ~= nil or string.find(lowerName, "foot", 1, true) ~= nil
+            Part.CanCollide = Part.Name ~= "HumanoidRootPart" and not isLegLike
         end
     end
 
@@ -217,6 +223,7 @@ function Ragdoll.Enable(Character: Model, Dupe: boolean)
         Part.Size = Limb.Size - Vector3.new(0.05, 0.05 + Y, 0.05)
         Part.Name = "RagdollPart"
         Part.CollisionGroup = "Ragdolls"
+        Part.CanCollide = false
         Part.Shape = Enum.PartType.Ball
         Part.Parent = Char
         local WeldConstraint = Instance.new("WeldConstraint")
@@ -289,6 +296,7 @@ function Ragdoll.Disable(Character: Model)
         Humanoid.JumpHeight = 0
     end
     Humanoid.PlatformStand = false
+    Humanoid.AutoRotate = true
 end
 
 return Ragdoll

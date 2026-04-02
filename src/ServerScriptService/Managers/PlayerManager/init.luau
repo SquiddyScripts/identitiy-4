@@ -333,6 +333,10 @@ function PlayerManager._RespawnPlayer(plr: Player, RigName: string?, RigType: ("
 	char:PivotTo(plr.Character and plr.Character.WorldPivot or CFrame.new(0, 10, 0))
 	
 	--clones all scripts
+	local ExistingAnimationManager = char:FindFirstChild("AnimationManager")
+	if ExistingAnimationManager then
+		ExistingAnimationManager:Destroy()
+	end
 	for _, Child in StarterCharacterScripts:GetChildren() do
 		Child:Clone().Parent = char
 	end

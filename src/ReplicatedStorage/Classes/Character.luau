@@ -98,7 +98,7 @@ function CharTypes.GetDefaultKillerSettings(): Types.Killer
             Price = 0,
             Render = "",
 
-            LastManStandingTheme = "rbxassetid://125799740823318",
+            LastManStandingTheme = "",
             SpecialLastManStandings = {},
 
             AnimationIDs = {

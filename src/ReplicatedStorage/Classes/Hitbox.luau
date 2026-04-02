@@ -339,6 +339,8 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                     TargetCharacter.Killer.Value = SourcePlayer
                 end
 
+                local queuedExecutionKill = false
+
                 -- If the target has more than 0 health, but is killed by the hitbox:
                 if Humanoid.Health > 0 and Humanoid.Health - Damage <= 0 then
 
@@ -455,9 +457,22 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                         Root.Anchored = true
                         HRoot.Anchored = true
 
-                        -- Move in for the kill
+                        -- Move in for the kill and force proper facing between both rigs.
                         Char:PivotTo(CFrame.new(Root.Position, Vector3.new(HRoot.Position.X, Root.Position.Y, HRoot.Position.Z)))
-                        TargetCharacter:PivotTo(Root.CFrame * (Module.Config.ExecutionSurvivorCFrameOffset or CFrame.new(0, 0, -3)) * CFrame.fromEulerAnglesXYZ(0, math.rad(180), 0))
+                        local survivorOffset = Module.Config.ExecutionSurvivorCFrameOffset or CFrame.new(0, 0, -3)
+                        local survivorPosition = (Root.CFrame * survivorOffset).Position
+                        local desiredVictimCFrame = CFrame.lookAt(survivorPosition, Root.Position) * CFrame.fromEulerAnglesXYZ(0, math.rad(180), 0)
+                        TargetCharacter:PivotTo(desiredVictimCFrame)
+                        task.defer(function()
+                            for _ = 1, 6 do
+                                if not TargetCharacter.Parent or not HRoot or not Root or not HRoot.Anchored then
+                                    break
+                                end
+                                local updatedPos = (Root.CFrame * survivorOffset).Position
+                                TargetCharacter:PivotTo(CFrame.lookAt(updatedPos, Root.Position) * CFrame.fromEulerAnglesXYZ(0, math.rad(180), 0))
+                                task.wait(1/30)
+                            end
+                        end)
 
                         -- Schedule some work for when the animation is over: to reset the execution and invincible state back to false for the user, and do some cleanup (including, y'know, actually killing the target the user just executed).
                         task.delay(KillerAnim.Length, function()
@@ -491,6 +506,12 @@ function Hitbox.New(SourcePlayer: Player, Config: Types.HitboxSettings): Types.H
                         end
                     end)
 
+                    queuedExecutionKill = true
+
+                end
+
+                if queuedExecutionKill then
+                    continue
                 end
 
                 -- Inflict the hitbox's damage if possible and do some knockback if existent.

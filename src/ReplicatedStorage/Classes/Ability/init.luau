@@ -34,7 +34,9 @@ function AbilityType.GetDefaultSettings(): Types.Ability
         Cooldown = 5,
         CooldownTimer = 0,
         OnCooldown = false,
+        CooldownPending = false,
         AutomaticCooldown = true,
+        CooldownStartDelay = 0,
         
         Duration = 0.4,
 
@@ -236,7 +238,17 @@ function AbilityType:Init(charModule: Types.Killer | Types.Survivor, plr: Player
 
                 --cooldown stuffs
                 if self.AutomaticCooldown then
-                    self:SetOnCooldown()
+                    local cooldownStartDelay = tonumber(self.CooldownStartDelay) or 0
+                    if cooldownStartDelay > 0 then
+                        self.CooldownPending = true
+                        self:AddConnection(task.delay(cooldownStartDelay, function()
+                            self.CooldownPending = false
+                            self:SetOnCooldown()
+                        end))
+                    else
+                        self.CooldownPending = false
+                        self:SetOnCooldown()
+                    end
                 end
 
                 --decreasing uses left if it's supposed to be limited
@@ -306,7 +318,17 @@ function AbilityType:Init(charModule: Types.Killer | Types.Survivor, plr: Player
 
             --cooldown stuffs
             if self.AutomaticCooldown then
-                self:SetOnCooldown()
+                local cooldownStartDelay = tonumber(self.CooldownStartDelay) or 0
+                if cooldownStartDelay > 0 then
+                    self.CooldownPending = true
+                    self:AddConnection(task.delay(cooldownStartDelay, function()
+                        self.CooldownPending = false
+                        self:SetOnCooldown()
+                    end))
+                else
+                    self.CooldownPending = false
+                    self:SetOnCooldown()
+                end
             end
             --plays any existant use animation
             task.defer(function()
@@ -345,9 +367,11 @@ end
 
 function AbilityType:PlayUseAnimation()
     if self.UseAnimationTrack then
+        self.UseAnimationTrack.Priority = Enum.AnimationPriority.Action
         self.UseAnimationTrack:Play(self.UseAnimationTransitionTime)
         self.OwnerProperties.TurnToMoveDirection:AddHeadPreventionFactor(self.Name)
-        self:AddConnection(task.delay(self.UseAnimationTrack.Length - (1/20 * 2), function()
+        local stopDelay = math.max(self.UseAnimationTrack.Length, 0.05)
+        self:AddConnection(task.delay(stopDelay, function()
             self.UseAnimationTrack:Stop(self.UseAnimationTransitionTime)
             self.OwnerProperties.TurnToMoveDirection:RemoveHeadPreventionFactor(self.Name)
         end))
@@ -503,7 +527,7 @@ function AbilityType:CanUse(): boolean
 
     --if the ability is on cooldown or not
     local OnCooldown = false
-    if workspace:GetAttribute("CooldownsEnabled") and self.OnCooldown then
+    if workspace:GetAttribute("CooldownsEnabled") and (self.OnCooldown or self.CooldownPending) then
         OnCooldown = true
     end
 

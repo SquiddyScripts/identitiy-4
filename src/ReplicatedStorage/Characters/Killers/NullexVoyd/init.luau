@@ -56,12 +56,18 @@ local function DataAnchorBehaviour(self: Types.Ability)
         else
             self.Cooldown = self.SecondCooldown
             self.Setup = true
-        
-            self.OwnerProperties.SpeedManager:AddSpeedFactor(self.Name, 0)
-        
+
+            local humanoid = self.OwnerProperties.Humanoid
+            local originalWalkSpeed = humanoid and humanoid.WalkSpeed or nil
             self:PlayUseAnimation()
-            self:AddConnection(task.delay((self.UseAnimationTrack.Length or 1.7) + 0.4, function()
-                self.OwnerProperties.SpeedManager:RemoveSpeedFactor(self.Name)
+            if humanoid then
+                humanoid.WalkSpeed = 0
+            end
+
+            self:AddConnection(task.delay((self.UseAnimationTrack and self.UseAnimationTrack.Length or 1.7) + 0.4, function()
+                if humanoid and humanoid.Parent and originalWalkSpeed then
+                    humanoid.WalkSpeed = originalWalkSpeed
+                end
             end))
         end
     end
@@ -159,6 +165,19 @@ local NullexVoyd: Types.Killer = Character.CreateKiller({
         Quote = "Order was the first lie.",
         Render = "rbxassetid://139883756028491",
         Price = 1308,
+        LastManStandingTheme = "",
+        AnimationIDs = {
+            PreviewAnimation = "rbxassetid://134720403770206",
+            Stunned = "rbxassetid://138587386974000",
+            StunnedLoop = "rbxassetid://123914948530679",
+            StunnedEnd = "rbxassetid://81558308003102",
+            Execution = {
+                Default = {
+                    Killer = "rbxassetid://96859413146028",
+                    Survivor = "rbxassetid://109425185737344",
+                },
+            },
+        },
 
         Origin = {
             TooltipText = "Originates from Project Terminus!",
@@ -187,7 +206,7 @@ local NullexVoyd: Types.Killer = Character.CreateKiller({
                 InputName = "FirstAbility",
 
                 PlayUseAnimationOnUse = false,
-                UseAnimation = "http://www.roblox.com/asset/?id=122026132103644",
+                UseAnimation = "rbxassetid://108923367941063",
                 PlaceSound = "rbxassetid://5556648575",
 
                 TeleporterInstance = nil,
@@ -203,6 +222,7 @@ local NullexVoyd: Types.Killer = Character.CreateKiller({
                 InputName = "ThirdAbility",
                 Cooldown = 32.5,
                 UseSound = "rbxassetid://72568635961241",
+                UseAnimation = "rbxassetid://77907788220023",
                 Behaviour = CallbackPingBehaviour,
             }),
 

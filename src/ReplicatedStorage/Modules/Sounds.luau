@@ -197,6 +197,13 @@ function Sounds.PlayTheme(ID: string | Instance, properties: {[string]: any}): (
             SoundInstance:SetAttribute("Priority", Priority)
             SoundInstance:SetAttribute("Volume", properties.Volume)
             SoundInstance:SetAttribute("ServerMade", RunService:IsServer())
+
+            -- Prevent silent music state when an ID is restricted (HTTP 403) and never loads.
+            task.delay(1, function()
+                if SoundInstance.Parent and not SoundInstance.IsLoaded then
+                    Sounds.StopTheme(properties.Name or name, 0, true)
+                end
+            end)
         end
 
         return SoundInstance, false

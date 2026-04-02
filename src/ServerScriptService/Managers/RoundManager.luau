@@ -172,7 +172,7 @@ function RoundManager.Callables.EndRound(winner: "Survivors" | "Killer")
     end
     table.clear(RoundManager.Threads)
     --no more music!!1!
-    Sounds.StopTheme("LMS", 0)
+    Sounds.StopTheme("LMS", 0, true)
 
     workspace:SetAttribute("LMS", false)
 

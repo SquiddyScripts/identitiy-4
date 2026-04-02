@@ -24,7 +24,7 @@ local function DefaultSlashBehaviour(self: Types.Ability)
 		end)
 	else
 		self.OwnerProperties.TurnToMoveDirection:AddHeadPreventionFactor("Slash")
-		self:AddConnection(task.delay(0.7, function()
+		self:AddConnection(task.delay(self.Delay + 0.2, function()
 			self.OwnerProperties.TurnToMoveDirection:RemoveHeadPreventionFactor("Slash")
 		end))
 	end
@@ -42,13 +42,14 @@ function SlashModule.New(Props: Types.Ability?): Types.Ability
 		Name = "Slash",
 		InputName = "Slash",
 		Cooldown = 2,
+		CooldownStartDelay = 1.9,
 		Duration = 0.4,
 		Damage = 20,
 		RenderImage = "rbxassetid://11218451110",
 		UseSound = "rbxassetid://12222200",
-		UseAnimation = "http://www.roblox.com/asset/?id=70740064166380",
+		UseAnimation = "rbxassetid://114697422225247",
 		UICorner = true,
-		Delay = 0.1,
+		Delay = 1.9,
 		HitboxSize = Vector3.new(5, 6, 4.5),
 		HitboxOffset = CFrame.new(0, 0, -2.5),
 		Behaviour = DefaultSlashBehaviour,
