@@ -68,7 +68,8 @@
         "CameraMaxZoomDistance": 15.0,
         "CharacterJumpHeight": 0.0,
         "CharacterMaxSlopeAngle": 80.0,
-        "CharacterWalkSpeed": 7.0
+        "CharacterWalkSpeed": 7.0,
+        "GameSettingsAvatar": "R6"
       },
       "$path": "src/StarterPlayer"
     },
@@ -77,6 +78,12 @@
         "ClientAnimatorThrottling": "Enabled",
         "CollisionGroupData": {
           "BinaryString": "AQsABN////8HRGVmYXVsdAEET/3//wpBdHRhY2thYmxlAgT/////EFN0dWRpb1NlbGVjdGFibGUDBEf8//8GS2lsbGVyBARV/P//EUtpbGxlclBhc3N0aHJvdWdoBQQE+P//DU5vbkNvbGxpZGFibGUGBB/9//8IU3Vydml2b3IHBIX4//8FSXRlbXMIBEf4//8LRGVhZFBsYXllcnMJBAX4//8IUmFnZG9sbHMKBF/4//8JU3BlY3RhdG9y"
+        },
+        "EnableSLIMAvatars": {
+          "Enum": 0
+        },
+        "LayeredClothingCacheOptimizations": {
+          "Enum": 0
         },
         "NextGenerationReplication": {
           "Enum": 0
@@ -90,6 +97,9 @@
         "StreamOutBehavior": "Opportunistic",
         "StreamingIntegrityMode": "Disabled",
         "UseFixedSimulation": {
+          "Enum": 0
+        },
+        "ValidateEnabledProximityPrompt": {
           "Enum": 0
         },
         "WorldPivotData": {

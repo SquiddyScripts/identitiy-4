@@ -2,6 +2,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Character = require(ReplicatedStorage.Classes.Character)
 local Ability = require(ReplicatedStorage.Classes.Ability)
@@ -9,6 +10,7 @@ local Hitbox = require(ReplicatedStorage.Classes.Hitbox)
 local Types = require(ReplicatedStorage.Classes.Types)
 local Utils = require(ReplicatedStorage.Modules.Utils)
 local Sounds = require(ReplicatedStorage.Modules.Sounds)
+local Network = require(ReplicatedStorage.Modules.Network)
 local CommonFunctions = RunService:IsServer() and require(game:GetService("ServerScriptService").System.CommonFunctions) or nil
 local PlayerSpeedManager = RunService:IsServer() and require(game:GetService("ServerScriptService").Managers.PlayerManager.PlayerSpeedManager) or nil
 
@@ -91,27 +93,64 @@ local function playJusticeStunAnimations(targetHumanoid: Humanoid, stunDuration:
     end
 end
 
-local function grantJusticeCharge(charModule: Types.Survivor)
-    local justiceAbility = nil
+local function findJusticeAbilities(ownerCharacter: Model?, charModule: Types.Survivor): {Types.Ability}
+    local found = {}
+    local seen = {}
+
+    local function push(candidate)
+        if typeof(candidate) == "table" and candidate.Name == "Justice" and not seen[candidate] then
+            seen[candidate] = true
+            table.insert(found, candidate)
+        end
+    end
+
     local abilities = charModule and charModule.GameplayConfig and charModule.GameplayConfig.Abilities
     if abilities then
-        justiceAbility = abilities.Justice
+        push(abilities.Justice)
+        for key, ability in pairs(abilities) do
+            push(ability)
+            if key == "Justice" then
+                push(ability)
+            end
+        end
+    end
 
-        if not justiceAbility then
-            for key, ability in pairs(abilities) do
-                if key == "Justice" or (typeof(ability) == "table" and ability.Name == "Justice") then
-                    justiceAbility = ability
-                    break
+    if ownerCharacter and ownerCharacter:FindFirstChild("PlayerAbilities") then
+        local characterAbilitiesModule = ownerCharacter.PlayerAbilities:FindFirstChild("CharacterAbilities")
+        if characterAbilitiesModule then
+            local ok, characterAbilities = pcall(require, characterAbilitiesModule)
+            if ok and characterAbilities and characterAbilities.Abilities then
+                for key, ability in pairs(characterAbilities.Abilities) do
+                    push(ability)
+                    push(key)
                 end
             end
         end
     end
 
-    if justiceAbility then
-        justiceAbility:ChangeAbilityCharges("Set", 1)
+    return found
+end
+
+local function grantJusticeCharge(owner: Player?, ownerCharacter: Model?, charModule: Types.Survivor)
+    local justiceAbilities = findJusticeAbilities(ownerCharacter, charModule)
+    for _, justiceAbility in justiceAbilities do
+        local changed = pcall(function()
+            justiceAbility:ChangeAbilityCharges("Set", 1)
+        end)
+
+        if not changed then
+            justiceAbility.UsesLeft = 1
+            if justiceAbility.Signals and justiceAbility.Signals.ChargesChanged then
+                justiceAbility.Signals.ChargesChanged:Fire(1)
+            end
+        end
+
         justiceAbility.CooldownPending = false
         justiceAbility.CooldownTimer = 0
         justiceAbility.OnCooldown = false
+        if owner then
+            Network:FireClientConnection(owner, "ChangeAbilityCharges", "REMOTE_EVENT", justiceAbility.Name, "Set", 1)
+        end
     end
 end
 
@@ -174,15 +213,119 @@ local function BlindsideBehaviour(self: Types.Ability)
 
         return
     end
+
+    local char = self.OwnerProperties and self.OwnerProperties.Character
+    local root = char and Utils.Character.GetRootPart(char)
+    if not root then
+        return
+    end
+
+    local gravity = Workspace.Gravity
+    local throwForce = self.ThrowForce or 60
+
+    local markerPart = Instance.new("Part")
+    markerPart.Name = "BlindsideLandingPreview"
+    markerPart.Anchored = true
+    markerPart.CanCollide = false
+    markerPart.CanQuery = false
+    markerPart.CanTouch = false
+    markerPart.Transparency = 0.2
+    markerPart.Material = Enum.Material.Neon
+    markerPart.Color = Color3.fromRGB(80, 255, 170)
+    markerPart.Size = Vector3.new(1.6, 0.12, 1.6)
+    markerPart.Shape = Enum.PartType.Cylinder
+    markerPart.CFrame = CFrame.new(root.Position + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+    markerPart.Parent = Workspace:FindFirstChild("TempObjectFolders") or Workspace
+    self:AddConnection(markerPart.Destroying:Connect(function() end))
+
+    local arcDots = {}
+    for i = 1, 10 do
+        local dot = Instance.new("Part")
+        dot.Name = "BlindsideArcDot"
+        dot.Anchored = true
+        dot.CanCollide = false
+        dot.CanQuery = false
+        dot.CanTouch = false
+        dot.Shape = Enum.PartType.Ball
+        dot.Material = Enum.Material.Neon
+        dot.Color = Color3.fromRGB(120, 220, 255)
+        dot.Transparency = 0.35 + (i / 20)
+        dot.Size = Vector3.new(0.22, 0.22, 0.22)
+        dot.Parent = markerPart.Parent
+        arcDots[i] = dot
+    end
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {char}
+
+    local function getPosAtTime(startPos: Vector3, initialVelocity: Vector3, t: number): Vector3
+        return startPos + initialVelocity * t + 0.5 * Vector3.new(0, -gravity, 0) * t * t
+    end
+
+    local function updatePreview()
+        if not markerPart.Parent then
+            return
+        end
+
+        local liveRoot = char and Utils.Character.GetRootPart(char)
+        if not liveRoot then
+            return
+        end
+
+        local startPos = liveRoot.Position + Vector3.new(0, 1.5, 0)
+        local initialVelocity = (liveRoot.CFrame.LookVector + Vector3.new(0, 0.5, 0)) * throwForce
+
+        local hitPos = nil
+        local last = startPos
+        for i = 1, #arcDots do
+            local t = (i / #arcDots) * math.max(self.ThrowDelay or 1, 0.2) * 1.4
+            local current = getPosAtTime(startPos, initialVelocity, t)
+            local ray = Workspace:Raycast(last, current - last, params)
+            if ray then
+                hitPos = ray.Position
+                current = ray.Position
+            end
+            arcDots[i].Position = current
+            last = current
+            if hitPos then
+                for j = i + 1, #arcDots do
+                    arcDots[j].Position = current
+                end
+                break
+            end
+        end
+
+        local target = hitPos or arcDots[#arcDots].Position
+        markerPart.CFrame = CFrame.new(target + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90))
+    end
+
+    updatePreview()
+    local previewConn = RunService.RenderStepped:Connect(updatePreview)
+    self:AddConnection(previewConn)
+
+    self:AddConnection(task.delay((self.ThrowDelay or 1) + 0.12, function()
+        if previewConn.Connected then
+            previewConn:Disconnect()
+        end
+        if markerPart.Parent then
+            markerPart:Destroy()
+        end
+        for _, dot in arcDots do
+            if dot.Parent then
+                dot:Destroy()
+            end
+        end
+    end))
 end
 
 local function ReloadBehaviour(self: Types.Ability)
     if RunService:IsServer() then
         -- Grant once at reload start as a failsafe for interrupted/edge states.
-        grantJusticeCharge(self.CharModule)
+        grantJusticeCharge(self.Owner, self.OwnerProperties and self.OwnerProperties.Character, self.CharModule)
 
         self:AddConnection(task.delay(self.Duration, function()
-            grantJusticeCharge(self.CharModule)
+            grantJusticeCharge(self.Owner, self.OwnerProperties and self.OwnerProperties.Character, self.CharModule)
         end))
 
         CommonFunctions.ApplyEffect({
@@ -196,6 +339,12 @@ local function ReloadBehaviour(self: Types.Ability)
 
         return
     end
+
+    -- Client-side fallback to prevent desync after other ability usage (e.g. Blindside first).
+    grantJusticeCharge(self.Owner, self.OwnerProperties and self.OwnerProperties.Character, self.CharModule)
+    self:AddConnection(task.delay(self.Duration, function()
+        grantJusticeCharge(self.Owner, self.OwnerProperties and self.OwnerProperties.Character, self.CharModule)
+    end))
 end
 
 local function JusticeExtraInit(self: Types.Ability)
@@ -335,6 +484,7 @@ local Commander: Types.Survivor = Character.CreateSurvivor({
 
             Reload = Ability.New({
                 Name = "Reload",
+                UseAnimation = "rbxassetid://126959065086515",
                 Duration = 5,
                 Cooldown = 40,
                 InputName = "SecondAbility",
@@ -346,7 +496,7 @@ local Commander: Types.Survivor = Character.CreateSurvivor({
             Justice = Ability.New({
                 Name = "Justice",
                 Description = "Commander pulls out a gun and shoots forward while in low speed. Does 50 damage to the killer and stuns them for 4.2 seconds.",
-                UseAnimation = "",
+                UseAnimation = "rbxassetid://111007594419396",
                 ShotSound = "",
                 FireDelay = 0.3,
                 Cooldown = 45,

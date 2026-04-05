@@ -411,6 +411,13 @@ function AbilityType:ChangeAbilityCharges(Type: "Add" | "Set" | "Take", amount: 
         self.UsesLeft -= amount
     end
 
+    -- If a limited-use ability gets reloaded to a positive amount, clear cooldown gates.
+    if self.UseSettings and self.UseSettings.Limited and Type == "Set" and amount > 0 then
+        self.CooldownPending = false
+        self.CooldownTimer = 0
+        self.OnCooldown = false
+    end
+
     self.Signals.ChargesChanged:Fire(amount)
     if RunService:IsServer() then
         Network:FireClientConnection(self.Owner, "ChangeAbilityCharges", "REMOTE_EVENT", self.Name, Type, amount)

@@ -13,7 +13,7 @@ local AnimationManager = {
 	AnimationTransitionTime = nil,
 	Initted = false,
 
-	InjuredThreshold = 0.8,
+	InjuredHealthThreshold = 50,
 	BaseCoreAnimationIds = {},
 	InjuredActive = false,
 }
@@ -38,17 +38,16 @@ local InjuredCoreAnimations = {
 	Sprint = "rbxassetid://134201040899725",
 }
 
-local function GetHealthRatio(Character: Model, Humanoid: Humanoid): number
+local function GetCurrentHealth(Character: Model, Humanoid: Humanoid): number
 	local attrs = Character:FindFirstChild("PlayerAttributes")
 	local hp = attrs and attrs:FindFirstChild("Health")
-	local maxHp = attrs and attrs:FindFirstChild("MaxHealth")
-	if hp and maxHp and maxHp:IsA("NumberValue") and hp:IsA("NumberValue") and maxHp.Value > 0 then
-		return hp.Value / maxHp.Value
+	if hp and hp:IsA("NumberValue") then
+		return hp.Value
 	end
-	if Humanoid and Humanoid.MaxHealth > 0 then
-		return Humanoid.Health / Humanoid.MaxHealth
+	if Humanoid then
+		return Humanoid.Health
 	end
-	return 1
+	return 0
 end
 
 function AnimationManager:_CaptureBaseCoreAnimations()
@@ -149,7 +148,7 @@ function AnimationManager:Init()
 			self:_SetInjuredState(false)
 			return
 		end
-		local low = GetHealthRatio(self.Character, Humanoid) <= self.InjuredThreshold
+		local low = GetCurrentHealth(self.Character, Humanoid) < self.InjuredHealthThreshold
 		self:_SetInjuredState(low)
 		onRunning()
 	end
